@@ -1,6 +1,8 @@
 #ifndef ZLLMATCH_MATCHER_H
 #define ZLLMATCH_MATCHER_H
 
+#include <algorithm>
+#include <cstring>
 #include "juce_audio_processors/juce_audio_processors.h"
 #include "juce_dsp/juce_dsp.h"
 #include <limits>
@@ -56,9 +58,14 @@ public:
     }
 
     Translator<FloatType> toStruct() {
-        return Translator<FloatType>{{m_mainLoudness[0], m_mainLoudness[1], m_mainLoudness[2]},
-                                     {m_targetLoudness[0], m_targetLoudness[1], m_targetLoudness[2]},
-                                     m_peak, m_position};
+        // The bytes between peak and position go into the state, too
+        Translator<FloatType> translator;
+        std::memset(&translator, 0, sizeof(translator));
+        std::copy_n(m_mainLoudness.begin(), zldsp::loudness::loudnessNUM, translator.mainLoudness);
+        std::copy_n(m_targetLoudness.begin(), zldsp::loudness::loudnessNUM, translator.targetLoudness);
+        translator.peak = m_peak;
+        translator.position = m_position;
+        return translator;
     }
 
 private:
