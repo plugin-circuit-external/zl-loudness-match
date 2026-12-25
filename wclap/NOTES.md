@@ -35,7 +35,10 @@ of the finished `module.wasm` in 48.
 As in the original:
 
 - A silent or missing sidechain counts as very quiet: with "Aux" the gain goes down to the bound, -30 dB at first.
-- With "Value", learning from silence, or from nothing at all, turns the gain up to the bound.
+- **Loud**: with "Value", learning from silence, or while the host is stopped, sets the gain to the bound, +30 dB at first. The next sound
+  is then played 30 dB louder.
+- A new instance that loads a state with "Effect" plays with the right gain, but its parameter "Gain (dB)" stays at 0 until the mode is
+  changed. A host that records it for "Envelope" gets 0 dB.
 - Before the position where learning started, and after the last learned segment, the gain is 0 dB.
 - Loading a state with "Effect" while the plugin is in "Learn" learns once more, over what the state has brought. Loading it again,
   now in "Effect", brings it back. A new instance isn't concerned.
