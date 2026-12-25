@@ -179,6 +179,10 @@ namespace zldsp {
 
     template<typename T>
     inline std::vector<T> Base64StringToVector(const juce::String &str) {
+        // The string starts with the number of bytes, and each character after it holds six bits
+        if (const auto numBytes = str.getIntValue(); numBytes < 0 || numBytes > str.length())
+            return {};
+
         juce::MemoryBlock mb;
         if (mb.fromBase64Encoding(str)) {
             juce::Array<T> arr(static_cast<T *>(mb.getData()),

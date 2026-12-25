@@ -23,6 +23,16 @@ namespace zlinterface {
             setColour(juce::PopupMenu::backgroundColourId, uiBase->getBackgroundInactiveColor());
         }
 
+        // JUCE 8 lays the item that must be visible over the box. This menu is drawn to open below it
+        juce::PopupMenu::Options getOptionsForComboBoxPopupMenu(juce::ComboBox &box, juce::Label &label) override {
+            return juce::PopupMenu::Options()
+                    .withTargetComponent(&box)
+                    .withInitiallySelectedItem(box.getSelectedId())
+                    .withMinimumWidth(box.getWidth())
+                    .withMaximumNumColumns(1)
+                    .withStandardItemHeight(label.getHeight());
+        }
+
         void drawComboBox(juce::Graphics &g, int width, int height, bool isButtonDown, int, int, int, int,
                           juce::ComboBox &box) override {
             juce::ignoreUnused(isButtonDown);

@@ -31,14 +31,30 @@ public:
     }
 
     void process(juce::AudioBuffer<float> &buffer) noexcept {
-        matcher.setPosition(m_processor->getPlayHead()->getPosition()->getTimeInSamples().orFallback(0));
-        if (toReset.load()) {
-            reset();
-            toReset.store(false);
+        // A host without a transport runs freely
+        juce::AudioPlayHead::PositionInfo position;
+        position.setIsPlaying(true);
+        if (auto *playHead = m_processor->getPlayHead()) {
+            position = playHead->getPosition().orFallback(position);
+        }
+        lastPosition = position.getTimeInSamples().orFallback(0);
+
+        // Never waits: while another thread learns, saves or loads, this block isn't measured and the gain stays
+        const juce::SpinLock::ScopedTryLockType lock(mutex);
+        if (lock.isLocked()) {
+            learnWhole();
+            matcher.setPosition(lastPosition.load());
+            if (toReset.load()) {
+                reset();
+                toReset.store(false);
+            }
         }
         auto _modeID = modeID.load();
         auto _gate = gate.load();
-        if (_modeID == zldsp::mode::learn && m_processor->getPlayHead()->getPosition()->getIsPlaying()) {
+        if (_modeID == zldsp::mode::learn && position.getIsPlaying()) {
+            if (!lock.isLocked()) {
+                return;
+            }
             mainMonitor.process(m_processor->getBusBuffer(buffer, true, 0),
                                 _gate);
             if (sideID == zldsp::side::aux && m_processor->getBusCount(true) >= 2) {
@@ -61,7 +77,9 @@ public:
                 }
             }
         } else if (_modeID == zldsp::mode::effect) {
-            gain.store(matcher.getDiff());
+            if (lock.isLocked()) {
+                gain.store(matcher.getDiff());
+            }
             auto currentGain = juce::Decibels::decibelsToGain(gain.load() * strength.load());
             auto mainBuffer = m_processor->getBusBuffer(buffer, true, 0);
             mainBuffer.applyGain(static_cast<float>(currentGain));
@@ -84,10 +102,12 @@ public:
     void setModeID(int ID) {
         if (modeID == zldsp::mode::learn && ID == zldsp::mode::effect &&
             periodID == 0) {
-            matcher.setPosition(std::numeric_limits<int64_t>::max());
-            learnDiff();
-            mainMonitor.reset();
-            targetMonitor.reset();
+            toLearn = true;
+            // May be the audio thread. If the other one is busy, the next block or toString() learns
+            const juce::SpinLock::ScopedTryLockType lock(mutex);
+            if (lock.isLocked()) {
+                learnWhole();
+            }
         }
         if (ID == zldsp::mode::learn) {
             toReset = true;
@@ -121,9 +141,29 @@ public:
 
     FloatType getGain() { return gain.load(); }
 
-    juce::String toString() { return matcher.toString(); }
+    juce::String toString() {
+        const juce::SpinLock::ScopedLockType lock(mutex);
+        learnWhole();
+        return matcher.toString();
+    }
 
-    void fromString(const juce::String &str) { matcher.fromString(str); }
+    void fromString(const juce::String &str) {
+        const juce::SpinLock::ScopedLockType lock(mutex);
+        toLearn = false;
+        matcher.fromString(str);
+    }
+
+    /** Finds the gain that process() would, for an editor whose host has stopped the audio */
+    void updateGainWithoutAudio() {
+        const juce::SpinLock::ScopedLockType lock(mutex);
+        learnWhole();
+        if (modeID == zldsp::mode::effect) {
+            matcher.setPosition(lastPosition.load());
+            gain = toReset ? zldsp::gain::defaultV : matcher.getDiff();
+        } else if (modeID == zldsp::mode::learn && toReset) {
+            gain = zldsp::gain::defaultV;
+        }
+    }
 
 private:
     juce::AudioProcessor *m_processor;
@@ -131,7 +171,9 @@ private:
 
     Monitor<FloatType> mainMonitor, targetMonitor;
     Matcher<FloatType> matcher;
-    std::atomic<bool> learning = false, toReset = false;
+    juce::SpinLock mutex; // for the monitors and the matcher
+    std::atomic<bool> learning = false, toReset = false, toLearn = false;
+    std::atomic<int64_t> lastPosition = 0;
     std::atomic<FloatType> gain = zldsp::gain::defaultV;
 
     std::atomic<FloatType> strength =
@@ -146,6 +188,16 @@ private:
     std::atomic<int> loudnessID = zldsp::loudness::defaultI;
     std::atomic<int> periodID = zldsp::period::defaultI;
     std::atomic<int> sideID = zldsp::side::defaultI;
+
+    /** Learns from the whole period if setModeID() has asked for it. Needs the mutex */
+    void learnWhole() {
+        if (toLearn.exchange(false)) {
+            matcher.setPosition(std::numeric_limits<int64_t>::max());
+            learnDiff();
+            mainMonitor.reset();
+            targetMonitor.reset();
+        }
+    }
 
     void learnDiff() {
         if (sideID == zldsp::side::aux && m_processor->getBusCount(true) >= 2) {
@@ -203,11 +255,13 @@ public:
             controller->setSideID(static_cast<int>(newValue));
         } else if (parameterID == zldsp::mode::ID) {
             modeID = static_cast<int>(newValue);
+#if ! ZLLMATCH_EDITOR_ONLY // there the engine is elsewhere, and writes the gain
             if (modeID == zldsp::mode::effect) {
                 startTimerHz(60);
             } else {
                 stopTimer();
             }
+#endif
             controller->setModeID(static_cast<int>(newValue));
         } else if (parameterID == zldsp::ceil::ID) {
             controller->setCeil(static_cast<bool>(newValue));

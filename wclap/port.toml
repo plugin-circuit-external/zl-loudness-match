@@ -1,0 +1,29 @@
+title = "ZL Loudness Match"
+description = "Matches the loudness of its input to a target or to its sidechain"
+authors = ["zsliu98"]
+license = "GPL-3.0-or-later AND MIT"
+homepage = "https://github.com/ZL-Audio/ZLLMatch"
+notice = "The original's release has the MIT licence (LICENSE), but its files in GUI, State and partly Panel say GPL-3.0-or-later (LICENSE-GPL-3.0.txt). So the whole plugin is under the GPL."
+
+[upstream]
+repository = "https://github.com/ZL-Audio/ZLLMatch"
+commit = "55a45cf95d2daf4ec9965662215d12c458f1d7d8"
+changes = "Built for WebAssembly, with the editor as a separate web module."
+
+[[component]]
+name = "LUFSMeter"
+license = "MIT"
+url = "https://github.com/klangfreund/LUFSMeter"
+copyright = ["Copyright (c) 2011-2018 Klangfreund Samuel Gaehwiler"]
+paths = ["source/DSP/LUFSMeter"]
+notice = ["source/DSP/LUFSMeter/README.rst:19-40"]
+
+# From the font's own name table
+[[component]]
+name = "Open Sans"
+kind = "font"
+license = "Apache-2.0"
+url = "https://github.com/googlefonts/opensans"
+copyright = ["Digitized data copyright © 2011, Google Corporation."]
+paths = ["resources/font/OpenSans-SemiBold.ttf"]
+notice = ["resources/font/LICENSE.txt"]

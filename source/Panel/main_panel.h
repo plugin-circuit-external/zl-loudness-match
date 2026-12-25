@@ -37,6 +37,8 @@ public:
         panel = &mainPanel;
         apvts = &parameters;
         apvts->addParameterListener(zldsp::mode::ID, this);
+        // An editor that opens later has to know the mode too
+        parameterChanged(zldsp::mode::ID, apvts->getRawParameterValue(zldsp::mode::ID)->load());
     }
 
     ~MainPanelAttach() override {

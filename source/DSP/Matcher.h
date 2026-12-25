@@ -103,6 +103,9 @@ public:
     }
 
     FloatType getDiff() {
+        if (diffs.empty()) { // a state without them
+            return static_cast<FloatType>(0);
+        }
         if (m_position < diffs.front().getPosition() || m_position >= diffs.back().getPosition()) {
             return static_cast<FloatType>(0);
         }

@@ -1,5 +1,7 @@
 #include "PluginProcessor.h"
-#include "PluginEditor.h"
+#if ! ZLLMATCH_HEADLESS
+ #include "PluginEditor.h"
+#endif
 
 //==============================================================================
 PluginProcessor::PluginProcessor()
@@ -98,7 +100,11 @@ bool PluginProcessor::hasEditor() const {
 }
 
 juce::AudioProcessorEditor* PluginProcessor::createEditor() {
+#if ZLLMATCH_HEADLESS
+    return nullptr;
+#else
     return new PluginEditor (*this);
+#endif
     //    return new juce::GenericAudioProcessorEditor (*this);
 }
 
